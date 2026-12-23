@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from givre import junk, scanner, winfs
+from givre import app, junk, scanner, winfs
 from givre.protect import Guard
 from givre.service import Service
 
@@ -321,3 +321,15 @@ def test_catalogue_never_leaves_appdata():
     for item in junk.catalogue({"LOCALAPPDATA": "C:\\L", "APPDATA": "C:\\R"}):
         for pattern in item.patterns:
             assert pattern.startswith(("C:\\L\\", "C:\\R\\")) and ".." not in pattern
+
+
+def test_downloaded_libraries_are_unblocked(disk):
+    write(disk / "lib" / "a.dll", b"code")
+    write(disk / "lib" / "b.txt", b"texte")
+    for name in ("a.dll", "b.txt"):
+        with open(f"{disk / 'lib' / name}:Zone.Identifier", "w") as mark:
+            mark.write("[ZoneTransfer]\nZoneId=3\n")
+    app.unblock_libraries(str(disk))
+    assert not os.path.exists(f"{disk / 'lib' / 'a.dll'}:Zone.Identifier")
+    assert os.path.exists(f"{disk / 'lib' / 'b.txt'}:Zone.Identifier")
+    assert (disk / "lib" / "a.dll").read_bytes() == b"code"

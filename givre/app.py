@@ -85,7 +85,24 @@ def _has_temp():
         return False
 
 
+def unblock_libraries(folder):
+    """Retire la marque « venu d'Internet » des bibliothèques livrées avec Givre.
+
+    L'Explorateur la pose sur chaque fichier extrait d'un zip téléchargé, et .NET
+    refuse de charger une bibliothèque marquée : la fenêtre ne s'ouvrirait pas.
+    """
+    for parent, _, names in os.walk(folder):
+        for name in names:
+            if name.lower().endswith(".dll"):
+                try:
+                    os.remove(os.path.join(parent, name) + ":Zone.Identifier")
+                except OSError:
+                    pass
+
+
 def main():
+    if getattr(sys, "frozen", False):
+        unblock_libraries(sys._MEIPASS)
     storage = browser_storage()
     service = Service(Guard(app_dir=app_folder()))
     page = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui", "index.html")
