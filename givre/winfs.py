@@ -80,7 +80,7 @@ def list_drives():
 
 
 def recycle(path):
-    """Envoie un dossier à la corbeille. Lève OSError en cas d'échec."""
+    """Envoie un dossier ou un fichier à la corbeille. Lève OSError en cas d'échec."""
     if len(path) >= 259:
         raise OSError("Chemin trop long pour la corbeille de Windows.")
     source = ctypes.create_unicode_buffer(path + "\0")
@@ -93,11 +93,15 @@ def recycle(path):
     if code:
         raise OSError(f"Windows a refusé la suppression (code {code}).")
     if os.path.lexists(path):
-        raise OSError("Le dossier est toujours présent, il est peut-être utilisé.")
+        raise OSError("L'élément est toujours présent, il est peut-être utilisé.")
 
 
 def delete_forever(path):
-    """Supprime un dossier sans passer par la corbeille."""
+    """Supprime un dossier ou un fichier sans passer par la corbeille."""
+    if os.path.isfile(path):
+        os.chmod(long_path(path), stat.S_IWRITE)
+        os.remove(long_path(path))
+        return
     failures = []
 
     def retry_writable(function, target, error):

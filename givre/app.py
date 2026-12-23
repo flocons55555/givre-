@@ -39,11 +39,17 @@ class Api:
     def duplicates(self):
         return self._service.duplicate_groups()
 
+    def files(self):
+        return self._service.file_groups()
+
     def children(self, node_id=None):
         return self._service.children(node_id)
 
     def reveal(self, node_id):
         self._service.reveal(node_id)
+
+    def reveal_file(self, twin_id):
+        self._service.reveal_file(twin_id)
 
     def remove(self, kind, ids, forever=False):
         return self._service.delete(kind, ids, bool(forever))

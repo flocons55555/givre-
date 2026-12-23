@@ -95,16 +95,24 @@ class Guard:
         return any(is_within(norm(path), root) for root in self.cloud)
 
     def refuse_delete(self, path):
-        """Dernier contrôle avant suppression. Renvoie la raison du refus, ou None."""
+        """Dernier contrôle avant suppression d'un dossier. Renvoie la raison du refus, ou None."""
         if not os.path.isdir(path):
             return "Le dossier n'existe plus."
+        return self._refuse(path)
+
+    def refuse_delete_file(self, path):
+        if not os.path.isfile(path):
+            return "Le fichier n'existe plus."
+        return self._refuse(path)
+
+    def _refuse(self, path):
         wanted = norm(path)
         # Un lien dans le chemin mènerait ailleurs que là où l'utilisateur croit.
         if norm(os.path.realpath(path)) != wanted:
             return "Le chemin passe par un lien."
         reason = self.lock_reason(path)
         if reason:
-            return f"Dossier protégé : {reason}."
+            return f"Emplacement protégé : {reason}."
         if self.is_container(path):
             return "Dossier principal de Windows."
         for other in (*self.locked, *self.containers):

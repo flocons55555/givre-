@@ -36,6 +36,7 @@ def service_for(disk, guard):
     service = Service(guard, catalogue=[], drives=lambda: [])
     service._tops, service._nodes = scanner.scan([str(disk)], guard)
     service._groups = scanner.find_duplicates(service._nodes)
+    service._set_twins(scanner.find_duplicate_files(service._nodes, service._groups, min_size=1000))
     return service
 
 
@@ -126,6 +127,103 @@ def test_folder_containing_locked_folder(disk, guard):
         write(disk / name / "steamapps" / "f")
         write(disk / name / "f")
     assert duplicates(disk, guard) == []
+
+
+# Fichiers en double
+
+def twins(disk, guard):
+    return [sorted(t["path"].removeprefix(f"{disk}\\") for t in g["items"])
+            for g in service_for(disk, guard).file_groups()]
+
+
+def twin_id(service, path):
+    return next(t.id for t in service._twins if t.path == str(path))
+
+
+def test_finds_identical_files_with_different_names(disk, guard):
+    write(disk / "a" / "film.mp4")
+    write(disk / "b" / "film (1).mp4")
+    write(disk / "b" / "autre.mp4", b"y" * 200_000)
+    assert twins(disk, guard) == [["a\\film.mp4", "b\\film (1).mp4"]]
+
+
+def test_file_differing_in_the_middle_is_not_a_twin(disk, guard):
+    data = bytearray(400_000)
+    write(disk / "a.bin", bytes(data))
+    data[200_000] = 1
+    write(disk / "b.bin", bytes(data))
+    assert twins(disk, guard) == []
+
+
+def test_files_of_duplicate_folders_are_listed_once(disk, guard):
+    for name in ("a", "b"):
+        write(disk / name / "f")
+    assert duplicates(disk, guard) and twins(disk, guard) == []
+    write(disk / "c" / "seul")
+    write(disk / "c" / "note", b"1")
+    assert twins(disk, guard) == [["a\\f", "b\\f", "c\\seul"]]
+
+
+@pytest.mark.parametrize("marker", ["package.json", "moteur.dll", ".egstore/x", ".git/HEAD", "jeu.exe", "Local State"])
+def test_files_of_projects_programs_and_games_are_not_offered(disk, guard, marker):
+    write(disk / "projet" / marker, b"1")
+    write(disk / "projet" / "data" / "gros.bin")
+    write(disk / "projet" / "gros.bin")
+    write(disk / "libre" / "gros2.bin")
+    assert twins(disk, guard) == []
+
+
+def test_locked_files_and_hard_links_are_not_twins(disk, guard):
+    write(disk / "a" / "f")
+    os.link(disk / "a" / "f", disk / "a" / "meme-fichier")
+    write(disk / "steamapps" / "f")
+    assert twins(disk, guard) == []
+
+
+def test_hidden_system_file_is_not_offered(disk, guard):
+    write(disk / "a" / "f")
+    write(disk / "b.sys")
+    subprocess.run(["attrib", "+h", "+s", str(disk / "b.sys")], check=True)
+    assert twins(disk, guard) == []
+
+
+def test_never_deletes_the_last_file(disk, guard):
+    for name in ("a", "b", "c"):
+        write(disk / name / f"{name}.bin")
+    os.chmod(disk / "a" / "a.bin", 0o444)
+    service = service_for(disk, guard)
+    before = service._tops[0].size
+    report = service.delete("files", [twin_id(service, disk / n / f"{n}.bin") for n in "abc"], forever=True)
+    assert report["deleted"] == 2 and len(report["errors"]) == 1
+    assert (disk / "c" / "c.bin").exists() and (disk / "a").exists()
+    assert service.file_groups() == [] and service._tops[0].size == before - 400_000
+
+
+def test_file_or_twin_changed_since_scan_is_kept(disk, guard):
+    write(disk / "a" / "f1")
+    write(disk / "b" / "f2")
+    service = service_for(disk, guard)
+    (disk / "a" / "f1").write_bytes(b"z" * 200_000)
+    ids = [t.id for t in service._twins]
+    assert len(ids) == 2 and service.delete("files", ids, forever=True)["deleted"] == 0
+    assert (disk / "a" / "f1").exists() and (disk / "b" / "f2").exists()
+
+
+def test_folder_that_lost_a_file_leaves_its_group(disk, guard):
+    for name in ("a", "b"):
+        write(disk / name / "f")
+    write(disk / "c" / "seul")
+    write(disk / "c" / "note", b"1")
+    service = service_for(disk, guard)
+    assert len(service.duplicate_groups()) == 1
+    assert service.delete("files", [twin_id(service, disk / "a" / "f")], forever=True)["deleted"] == 1
+    assert service.duplicate_groups() == []
+
+
+def test_recycle_removes_file(disk):
+    write(disk / "test-givre-corbeille.txt", b"test")
+    winfs.recycle(str(disk / "test-givre-corbeille.txt"))
+    assert not (disk / "test-givre-corbeille.txt").exists()
 
 
 # Suppression

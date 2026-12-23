@@ -1,26 +1,27 @@
 # Givre
 
-Nettoyeur de disque gratuit et libre pour Windows 10 et 11. Il trouve les caches inutiles, les dossiers en double et les dossiers les plus lourds. Vous choisissez ce qui part.
+Nettoyeur de disque gratuit et libre pour Windows 10 et 11. Il trouve les caches inutiles, les dossiers et fichiers en double, et les dossiers les plus lourds. Vous choisissez ce qui part.
 
-![Givre, onglet Doublons, avec des données de démonstration](docs/doublons.jpg)
+![Givre, onglet Fichiers en double, avec des données de démonstration](docs/fichiers.jpg)
 
-*Free, open source disk cleaner for Windows: caches, identical folders, largest folders. French interface.*
+*Free, open source disk cleaner for Windows: caches, duplicate folders and files, largest folders. French interface.*
 
 ## Ce que fait Givre
 
 - **Caches** : fichiers temporaires de plus de 24 heures, caches de navigateurs, de Discord, de VS Code, de npm, de pip, shaders, rapports de plantage, corbeille.
-- **Doublons** : dossiers dont tous les fichiers ont le même nom et le même contenu, vérifiés par une empreinte du fichier entier.
-- **Dossiers** : tous vos disques internes, du dossier le plus lourd au plus léger.
+- **Dossiers en double** : dossiers dont tous les fichiers ont le même nom et le même contenu, vérifiés par une empreinte du fichier entier.
+- **Fichiers en double** : fichiers de plus de 1 Mo au contenu identique, lus en entier, même si leurs noms diffèrent.
+- **Tous les dossiers** : tous vos disques internes, du dossier le plus lourd au plus léger.
 
 Givre n'envoie rien sur Internet et ne demande pas les droits administrateur.
 
 ## Protections
 
 - Windows, Program Files, ProgramData, AppData, les autres comptes et les jeux Steam ou Xbox sont verrouillés. Seuls les caches listés plus haut sont nettoyés dans AppData.
-- Avant d'effacer un doublon, Givre relit les deux dossiers. La dernière copie est toujours gardée.
+- Avant d'effacer un doublon, Givre relit les deux copies. La dernière copie est toujours gardée.
 - Les liens et les jonctions ne sont jamais suivis.
-- Les sous-dossiers d'un projet de code ou d'un programme ne sont pas proposés comme doublons.
-- Les dossiers vont à la corbeille par défaut. Les caches sont effacés définitivement.
+- Les sous-dossiers et fichiers d'un projet de code ou d'un programme ne sont pas proposés comme doublons. Les fichiers des jeux et des profils de navigateur non plus.
+- Les dossiers et fichiers vont à la corbeille par défaut. Les caches sont effacés définitivement.
 
 Givre ne sait pas si un dossier personnel vous est utile. Vérifiez la sélection, et gardez une sauvegarde de ce qui compte.
 

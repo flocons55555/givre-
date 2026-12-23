@@ -15,7 +15,7 @@ const demoApi = (() => {
       { root: "E:\\", label: "Archives", total: 684 * GB, used: 431 * GB, free: 253 * GB },
     ],
     status: async () => ({ phase, ready: [...ready], files: 48213, message: "E:\\Archives\\Photos", progress: 0.4, error: "" }),
-    scan: async () => { phase = "junk"; ready = []; go(400, "files", "junk"); go(900, "duplicates", "folders"); go(1500, "done", "duplicates"); return true; },
+    scan: async () => { phase = "junk"; ready = []; go(400, "files", "junk"); go(900, "duplicates", "folders"); go(1500, "compare", "duplicates"); go(2000, "done", "files"); return true; },
     cancel: async () => { timers.forEach(clearTimeout); phase = "cancelled"; },
     junk: async () => [
       { id: "temp", label: "Fichiers temporaires", detail: "Fichiers de plus de 24 heures laissés par les applications.", size: 9.4 * GB, count: 18240, open: false },
@@ -28,6 +28,10 @@ const demoApi = (() => {
       { id: 0, size: 6.2 * GB, count: 1840, items: [folder(1, "E:\\Archives\\Photos 2024", 6.2 * GB), folder(2, "C:\\Users\\demo\\Desktop\\Photos 2024 - Copie", 6.2 * GB), folder(3, "C:\\Users\\demo\\Downloads\\Photos 2024 (1)", 6.2 * GB)] },
       { id: 1, size: 840 * MB, count: 96, items: [folder(4, "C:\\Users\\demo\\Documents\\Cours", 840 * MB), folder(5, "C:\\Users\\demo\\OneDrive\\Cours", 840 * MB, { cloud: true })] },
     ],
+    files: async () => [
+      { id: 0, size: 1.4 * GB, items: [folder(0, "E:\\Archives\\Vacances.mp4", 1.4 * GB), folder(1, "C:\\Users\\demo\\Downloads\\Vacances (1).mp4", 1.4 * GB)] },
+      { id: 1, size: 323 * MB, items: [folder(2, "C:\\Users\\demo\\Downloads\\installateur.exe", 323 * MB), folder(3, "C:\\Users\\demo\\Desktop\\setup.exe", 323 * MB), folder(4, "C:\\Users\\demo\\OneDrive\\setup.exe", 323 * MB, { cloud: true })] },
+    ],
     children: async (id = null) => id === null
       ? { trail: [], hidden: 0, items: [folder(100, "C:", 91 * GB, { selectable: false }), folder(101, "E:", 431 * GB, { selectable: false })] }
       : { trail: [{ id: 100, name: "C:\\" }], hidden: 0, items: [
@@ -35,6 +39,7 @@ const demoApi = (() => {
         folder(104, "C:\\Outils", 2.4 * GB, { program: true }), folder(105, "C:\\Windows", 0, { locked: "Windows", selectable: false }),
         folder(106, "C:\\Program Files", 0, { locked: "Programmes installés", selectable: false })] },
     reveal: async () => {},
+    reveal_file: async () => {},
     remove: async (kind, ids) => ({ deleted: ids.length, size: 5 * GB, skipped: kind === "junk" ? 14 : 0, errors: [] }),
   };
 })();

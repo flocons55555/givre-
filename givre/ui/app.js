@@ -1,13 +1,15 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const BUSY = ["junk", "files", "duplicates", "deleting"];
-const TABS = ["junk", "duplicates", "folders"];
+const BUSY = ["junk", "files", "duplicates", "compare", "deleting"];
+const TABS = ["junk", "duplicates", "files", "folders"];
+const UNIT = { junk: "élément", duplicates: "dossier", files: "fichier", folders: "dossier" };
+const emptyData = () => ({ junk: [], duplicates: [], files: [], folders: { items: [], trail: [], hidden: 0 } });
 const state = {
   api: null, tab: "junk", status: { phase: "idle", ready: [] }, chosen: new Set(), folder: null,
-  data: { junk: [], duplicates: [], folders: { items: [], trail: [], hidden: 0 } },
+  data: emptyData(),
   // Sélection de chaque onglet : identifiant → { name, size }
-  picked: { junk: new Map(), duplicates: new Map(), folders: new Map() },
+  picked: Object.fromEntries(TABS.map((tab) => [tab, new Map()])),
 };
 
 const number = new Intl.NumberFormat("fr-FR");
@@ -51,7 +53,7 @@ async function loadDrives() {
 
 function renderScanButton() {
   const { phase } = state.status;
-  const scanning = ["junk", "files", "duplicates"].includes(phase);
+  const scanning = phase !== "deleting" && BUSY.includes(phase);
   $("scan").textContent = scanning ? "Arrêter" : state.status.ready.length ? "Analyser à nouveau" : "Analyser";
   $("scan").disabled = phase === "deleting" || (!scanning && !state.chosen.size);
 }
@@ -62,7 +64,7 @@ async function toggleScan() {
   if (BUSY.includes(state.status.phase)) return state.api.cancel();
   if (!(await state.api.scan([...state.chosen]))) return;
   TABS.forEach((tab) => state.picked[tab].clear());
-  state.data = { junk: [], duplicates: [], folders: { items: [], trail: [], hidden: 0 } };
+  state.data = emptyData();
   state.folder = null;
   state.status = { phase: "junk", ready: [] };
   render();
@@ -85,6 +87,7 @@ async function poll() {
 async function load(tab) {
   if (tab === "junk") state.data.junk = await state.api.junk();
   if (tab === "duplicates") state.data.duplicates = await state.api.duplicates();
+  if (tab === "files") state.data.files = await state.api.files();
   if (tab === "folders") state.data.folders = await state.api.children(state.folder);
 }
 
@@ -98,9 +101,10 @@ function preselectJunk() {
 
 function render() {
   renderScanButton();
+  const extra = (groups) => groups.reduce((sum, g) => sum + g.size * (g.items.length - 1), 0);
   const totals = {
     junk: state.data.junk.reduce((sum, item) => sum + item.size, 0),
-    duplicates: state.data.duplicates.reduce((sum, g) => sum + g.size * (g.items.length - 1), 0),
+    duplicates: extra(state.data.duplicates), files: extra(state.data.files),
   };
   document.querySelectorAll("#tabs button").forEach((button) => {
     const { tab } = button.dataset;
@@ -109,7 +113,7 @@ function render() {
     button.querySelector("span").textContent = state.status.ready.includes(tab) && totals[tab] ? bytes(totals[tab]) : "";
   });
   if (state.status.ready.includes(state.tab)) {
-    ({ junk: renderJunk, duplicates: renderDuplicates, folders: renderFolders })[state.tab]();
+    ({ junk: renderJunk, duplicates: renderCopies, files: renderCopies, folders: renderFolders })[state.tab]();
   } else renderWaiting();
   renderBar();
 }
@@ -121,11 +125,12 @@ function renderWaiting() {
     junk: ["Mesure des caches…", message],
     files: [`${count(files || 0, "fichier parcouru", "fichiers parcourus")}`, message],
     duplicates: ["Comparaison des dossiers…", "Givre lit les fichiers qui se ressemblent pour confirmer qu'ils sont identiques. Les autres onglets sont déjà utilisables."],
+    compare: ["Comparaison des fichiers…", "Givre compare les fichiers de plus de 1 Mo, même quand leurs noms diffèrent. Les autres onglets sont déjà utilisables."],
     cancelled: ["Analyse arrêtée", "Relancez l'analyse pour voir cet onglet."],
     error: ["L'analyse a échoué", error],
   }[phase] || ["Un instant…", ""];
   $("tools").replaceChildren();
-  const bar = phase === "duplicates" ? el("progress", { max: 1, value: progress || 0 }) : null;
+  const bar = ["duplicates", "compare"].includes(phase) ? el("progress", { max: 1, value: progress || 0 }) : null;
   $("list").replaceChildren(el("div", { className: "empty" },
     el("h2", { textContent: text[0] }), bar, el("p", { textContent: text[1] || "" })));
 }
@@ -186,34 +191,36 @@ function bestCopy(items) {
 }
 
 function pickCopies() {
-  state.picked.duplicates.clear();
-  for (const group of state.data.duplicates) {
+  const picked = state.picked[state.tab];
+  picked.clear();
+  for (const group of state.data[state.tab]) {
     const kept = bestCopy(group.items);
     for (const item of group.items) {
-      if (item !== kept && !item.program && !item.cloud) state.picked.duplicates.set(item.id, { name: item.path, size: item.size });
+      if (item !== kept && !item.program && !item.cloud) picked.set(item.id, { name: item.path, size: item.size });
     }
   }
   render();
 }
 
-function renderDuplicates() {
-  const groups = state.data.duplicates, picked = state.picked.duplicates;
+function renderCopies() {
+  const { tab } = state, groups = state.data[tab], picked = state.picked[tab], files = tab === "files";
+  if (!groups.length && files) return renderEmpty("Aucun fichier en double", "Givre compare les fichiers de plus de 1 Mo, hors programmes et projets de code.");
   if (!groups.length) return renderEmpty("Aucun dossier en double", "Givre compare les dossiers de plus de 100 Ko dont tous les fichiers ont le même nom et le même contenu.");
   $("tools").replaceChildren(
-    el("p", { textContent: "Contenu identique, vérifié fichier par fichier. Une copie est toujours conservée." }),
+    el("p", { textContent: files ? "Contenu identique, lu en entier, même si les noms diffèrent. Une copie est toujours conservée." : "Contenu identique, vérifié fichier par fichier. Une copie est toujours conservée." }),
     picked.size
       ? el("button", { textContent: "Tout désélectionner", onclick: () => { picked.clear(); render(); } })
       : el("button", { textContent: "Sélectionner les copies", onclick: pickCopies }));
   $("list").replaceChildren(...groups.map((group) => {
     const left = group.items.filter((item) => !picked.has(item.id)).length;
     return el("div", { className: "group" },
-      el("h3", {}, el("b", { textContent: `${group.items.length} copies` }), ` de ${bytes(group.size)}, ${count(group.count, "fichier")} chacune`),
+      el("h3", {}, el("b", { textContent: `${group.items.length} copies` }), files ? ` de ${bytes(group.size)}` : ` de ${bytes(group.size)}, ${count(group.count, "fichier")} chacune`),
       ...group.items.map((item) => {
         const last = left === 1 && !picked.has(item.id);
         const notes = flags(item);
         return row({
-          tab: "duplicates", id: item.id, name: item.path, size: item.size, disabled: last,
-          warn: !last && notes.length > 0, detail: last ? "Copie conservée" : notes.join(". "), onOpen: () => state.api.reveal(item.id),
+          tab, id: item.id, name: item.path, size: item.size, disabled: last,
+          warn: !last && notes.length > 0, detail: last ? "Copie conservée" : notes.join(". "), onOpen: () => files ? state.api.reveal_file(item.id) : state.api.reveal(item.id),
         });
       }));
   }));
@@ -263,7 +270,7 @@ function renderBar() {
     : isJunk || forever() ? "Suppression définitive" : "L'espace se libère quand vous videz la corbeille";
   $("summary").replaceChildren(
     el("b", { textContent: `${bytes(size)} sélectionnés` }),
-    el("span", { textContent: `${count(picked.size, isJunk ? "élément" : "dossier")}. ${note}.` }));
+    el("span", { textContent: `${count(picked.size, UNIT[state.tab])}. ${note}.` }));
 }
 
 // Suppression
@@ -291,7 +298,7 @@ function shorten(lines, limit = 60) {
 async function removePicked() {
   const tab = state.tab, picked = state.picked[tab], permanent = tab === "junk" || forever();
   const size = bytes([...picked.values()].reduce((sum, item) => sum + item.size, 0));
-  const what = count(picked.size, tab === "junk" ? "élément" : "dossier");
+  const what = count(picked.size, UNIT[tab]);
   const agreed = await ask({
     title: permanent ? `Supprimer définitivement ${what} ?` : `Mettre ${what} à la corbeille ?`,
     text: permanent ? `${size} seront effacés. Cette action est irréversible.` : `${size}. Vous pourrez les restaurer depuis la corbeille de Windows.`,
@@ -328,9 +335,9 @@ $("tabs").onclick = (event) => {
   if (button) { state.tab = button.dataset.tab; render(); $("list").scrollTop = 0; }
 };
 $("tabs").onkeydown = (event) => {
-  const step = { ArrowRight: 1, ArrowLeft: 2 }[event.key];
+  const step = { ArrowRight: 1, ArrowLeft: TABS.length - 1 }[event.key];
   if (!step) return;
-  state.tab = TABS[(TABS.indexOf(state.tab) + step) % 3];
+  state.tab = TABS[(TABS.indexOf(state.tab) + step) % TABS.length];
   render();
   document.querySelector(`[data-tab=${state.tab}]`).focus();
 };
