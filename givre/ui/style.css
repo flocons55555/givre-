@@ -1,0 +1,138 @@
+:root {
+  color-scheme: dark;
+  --deep: #0a3440;
+  --ink: #f1fbfa;
+  --soft: #c0dcdc;
+  --tint: rgb(8 44 54 / .46);
+  --line: rgb(225 255 252 / .16);
+  --ice: #bff1ea;
+  --warm: #ff9a6a;
+  --warm-ink: #35130a;
+  --radius: 26px;
+  font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; height: 100vh; overflow: hidden; color: var(--ink); background: var(--deep);
+  display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 22px; padding: 22px;
+  user-select: none;
+}
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
+#filters { position: absolute; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+button, input { font: inherit; color: inherit; }
+button { border: 0; background: none; cursor: pointer; padding: 8px 14px; border-radius: 999px; }
+button:disabled { cursor: default; opacity: .5; }
+:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+
+/* Verre : flou léger, réfraction au bord (glass.js) et reflet en haut. */
+.glass {
+  background: var(--tint); border-radius: var(--radius);
+  backdrop-filter: var(--refract, ) blur(5px) saturate(1.3);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .5), inset 1px 0 0 rgb(255 255 255 / .16),
+    inset 0 -1px 0 rgb(255 255 255 / .12), 0 14px 34px rgb(2 22 30 / .32);
+}
+
+aside { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+h1 { margin: 4px 0 6px 6px; font: 600 38px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.02em; }
+#drives { display: grid; gap: 14px; overflow: auto; padding: 4px; margin: -4px; align-content: start; flex: 1; }
+
+/* Un disque est un bloc de glace : l'eau monte avec l'espace utilisé. */
+.drive {
+  position: relative; display: block; height: 150px; border-radius: var(--radius); overflow: hidden;
+  padding: 16px 18px; cursor: pointer; background: rgb(8 44 54 / .3);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .55), inset 0 0 0 1px var(--line), 0 10px 24px rgb(2 22 30 / .25);
+}
+.drive .water {
+  position: absolute; inset: auto 0 0 0; height: var(--level); background: #167182;
+  border-top: 1px solid rgb(191 241 234 / .7); transition: height .9s cubic-bezier(.2, .8, .2, 1);
+}
+.drive.full .water { background: #a5482b; border-color: var(--warm); }
+.drive > :not(.water) { position: relative; }
+.drive > input[type=checkbox] { position: absolute; right: 16px; top: 18px; }
+.drive strong { font: 600 25px/1.1 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+.drive .label { margin-left: 8px; }
+.drive .title { display: block; padding-right: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drive > .free { position: absolute; left: 18px; right: 18px; bottom: 14px; }
+.drive:not(:has(:checked)) { opacity: .6; }
+.drive:has(:focus-visible) { outline: 2px solid var(--ice); outline-offset: 2px; }
+
+.primary { padding: 15px; font-weight: 600; font-size: 16px; border-radius: 999px; background: rgb(191 241 234 / .24); }
+.primary:hover:not(:disabled) { background: rgb(191 241 234 / .36); }
+
+main { display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; }
+#tabs { display: flex; align-self: flex-start; padding: 5px; border-radius: 999px; }
+#tabs button { padding: 9px 18px; font-weight: 600; }
+#tabs button span { font-weight: 400; color: var(--soft); margin-left: 4px; font-variant-numeric: tabular-nums; }
+#tabs [aria-selected=true] { background: rgb(225 255 252 / .22); box-shadow: inset 0 1px 0 rgb(255 255 255 / .5); }
+#tabs [aria-selected=true] span { color: var(--ink); }
+
+#panel { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; outline: none; }
+#tools { display: flex; align-items: center; gap: 12px; padding: 14px 22px; border-bottom: 1px solid var(--line); min-height: 60px; }
+#tools:empty { display: none; }
+#tools p { margin: 0; flex: 1; color: var(--soft); }
+#tools button:not(.crumb), .quiet { background: rgb(225 255 252 / .13); white-space: nowrap; }
+#tools button:not(.crumb):hover, .quiet:hover { background: rgb(225 255 252 / .24); }
+#trail { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; }
+.crumb { padding: 4px 8px; }
+.crumb:hover { background: rgb(225 255 252 / .14); }
+.crumb + .crumb::before { content: "›"; margin: 0 10px 0 -6px; color: var(--soft); }
+
+#list { flex: 1; overflow: auto; padding: 6px 12px 14px; scrollbar-color: rgb(225 255 252 / .35) transparent; scrollbar-width: thin; }
+.row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px; border-radius: 14px; }
+.row:hover { background: rgb(225 255 252 / .08); }
+.row.locked { color: var(--soft); }
+.row .name { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .detail { display: block; color: var(--soft); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .detail.warn { color: #ffc3a5; }
+.row .size { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 76px; text-align: right; }
+.row .open { padding: 5px 12px; }
+.group { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.group h3 { margin: 4px 10px; font-size: 14px; font-weight: 400; color: var(--soft); }
+.group h3 b { color: var(--ink); }
+
+input[type=checkbox] {
+  appearance: none; width: 20px; height: 20px; margin: 0; border-radius: 7px; cursor: pointer;
+  background: rgb(4 30 38 / .4); box-shadow: inset 0 0 0 1.5px rgb(225 255 252 / .6);
+}
+input[type=checkbox]:checked {
+  box-shadow: none;
+  background: var(--ice) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3.4 3.4L15 7' fill='none' stroke='%230a3440' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+input[type=checkbox]:disabled { opacity: .35; cursor: default; }
+
+.empty { height: 100%; display: grid; place-content: center; justify-items: center; text-align: center; padding: 30px; gap: 10px; }
+.empty h2 { margin: 0; font: 600 26px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; text-wrap: balance; }
+.empty p { margin: 0; max-width: 52ch; color: var(--soft); overflow-wrap: anywhere; user-select: text; }
+progress { appearance: none; width: 320px; height: 8px; border: 0; border-radius: 9px; overflow: hidden; background: rgb(4 30 38 / .5); }
+progress::-webkit-progress-bar { background: transparent; }
+progress::-webkit-progress-value { background: var(--ice); border-radius: 9px; }
+
+#bar { display: flex; align-items: center; gap: 16px; padding: 12px 12px 12px 24px; border-radius: 34px; }
+#summary { flex: 1; min-width: 0; }
+#summary b { font-size: 17px; display: block; }
+#summary span { color: var(--soft); font-size: 13px; }
+#mode { display: flex; border: 0; margin: 0; padding: 4px; border-radius: 999px; background: rgb(4 30 38 / .35); }
+#mode input { position: absolute; opacity: 0; }
+#mode span { display: block; padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+#mode :checked + span { background: rgb(225 255 252 / .24); }
+#mode :focus-visible + span { outline: 2px solid var(--ice); }
+.danger { background: var(--warm); color: var(--warm-ink); font-weight: 600; padding: 12px 24px; }
+.danger:hover:not(:disabled) { background: #ffb08a; }
+
+dialog {
+  width: 480px; max-width: calc(100vw - 40px); border: 0; border-radius: var(--radius); padding: 26px; color: var(--ink);
+  background: #10414e; box-shadow: inset 0 1px 0 rgb(255 255 255 / .5), 0 30px 80px rgb(0 12 18 / .6);
+}
+dialog::backdrop { background: rgb(2 22 30 / .55); }
+dialog h2 { margin: 0 0 8px; font: 600 22px/1.25 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+dialog p { margin: 0; color: var(--soft); }
+dialog ul { margin: 14px 0 0; padding: 0; list-style: none; max-height: 220px; overflow: auto; font-size: 13px; }
+dialog li { padding: 5px 0; overflow-wrap: anywhere; border-top: 1px solid var(--line); }
+.actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-transparency: reduce) { .glass { backdrop-filter: none; background: #0d3f4c; } }

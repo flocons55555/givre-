@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Givre</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <svg id="filters" width="0" height="0" aria-hidden="true"></svg>
+
+  <aside>
+    <h1>Givre</h1>
+    <div id="drives" role="group" aria-label="Disques à analyser"></div>
+    <button id="scan" class="primary glass" data-liquid>Analyser</button>
+  </aside>
+
+  <main>
+    <div id="tabs" class="glass" data-liquid role="tablist" aria-label="Résultats">
+      <button role="tab" data-tab="junk">Caches <span></span></button>
+      <button role="tab" data-tab="duplicates">Doublons <span></span></button>
+      <button role="tab" data-tab="folders">Dossiers <span></span></button>
+    </div>
+    <section id="panel" class="glass" data-liquid role="tabpanel" tabindex="-1">
+      <div id="tools"></div>
+      <div id="list"></div>
+    </section>
+    <div id="bar" class="glass" data-liquid hidden>
+      <div id="summary" aria-live="polite"></div>
+      <fieldset id="mode">
+        <legend class="sr">Mode de suppression</legend>
+        <label><input type="radio" name="mode" value="bin" checked><span>Corbeille</span></label>
+        <label><input type="radio" name="mode" value="forever"><span>Définitif</span></label>
+      </fieldset>
+      <button id="remove" class="danger">Supprimer</button>
+    </div>
+  </main>
+
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <h2 id="dialog-title"></h2>
+    <p id="dialog-text"></p>
+    <ul id="dialog-list"></ul>
+    <div class="actions">
+      <button id="dialog-cancel">Annuler</button>
+      <button id="dialog-ok"></button>
+    </div>
+  </dialog>
+  <script src="glass.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
